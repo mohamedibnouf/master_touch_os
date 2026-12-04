@@ -4,7 +4,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ExecutiveAgentConfig } from "@/modules/executive-agent/config";
 import { dailyBriefInstruction } from "@/modules/executive-agent/prompt";
 import { companyOverview, overdueTasksByPerson } from "./data";
-import { geminiGenerate, modelText } from "./gemini";
+import { modelText } from "./gemini";
+import { agentGenerate } from "./llm";
 
 /** Build the daily executive brief text from live data (no tools: one model call). */
 export async function buildDailyBrief(
@@ -19,7 +20,7 @@ export async function buildDailyBrief(
     overdueTasksByPerson(db, orgId),
   ]);
   const data = JSON.stringify({ overview, overdue_tasks_by_person: overdueByPerson });
-  const content = await geminiGenerate(config, {
+  const content = await agentGenerate(config, {
     systemInstruction: dailyBriefInstruction(companyName, today),
     contents: [{ role: "user", parts: [{ text: `البيانات (JSON):\n${data}` }] }],
     temperature: 0.3,

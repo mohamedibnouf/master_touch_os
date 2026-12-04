@@ -3,7 +3,7 @@ import type { Dictionary } from "./ar";
 export const executiveAgentEn: Dictionary["executiveAgent"] = {
   title: "AI executive director",
   subtitle: "Follows projects, people and finance, flags risks, and messages or assigns work for you.",
-  notConfigured: "The agent is not enabled yet. Add a Gemini API key on the server (GEMINI_API_KEY) and redeploy.",
+  notConfigured: "The agent is not enabled yet. Add an OpenAI API key on the server (OPENAI_API_KEY) and redeploy.",
   voice: {
     start: "Start voice conversation",
     stop: "End conversation",
@@ -62,10 +62,10 @@ export const executiveAgentEn: Dictionary["executiveAgent"] = {
   },
   errors: {
     forbidden: "This page is for the general manager only.",
-    not_configured: "The agent is not enabled yet (no Gemini key).",
-    quota: "The Gemini free usage limit was reached. Wait a little or enable pay-as-you-go.",
-    auth: "The Gemini key is invalid or not allowed.",
-    bad_request: "Gemini rejected the request. Try rephrasing.",
-    unavailable: "Gemini is unavailable right now. Try again shortly.",
+    not_configured: "The agent is not enabled yet (no AI key).",
+    quota: "The AI provider's usage limit or credit ran out. Wait a little or add credit.",
+    auth: "The AI key is invalid or not allowed.",
+    bad_request: "The AI provider rejected the request. Try rephrasing.",
+    unavailable: "The AI service is unavailable right now. Try again shortly.",
   },
 };

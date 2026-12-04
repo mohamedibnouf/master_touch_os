@@ -8,11 +8,14 @@ import { logger } from "@/lib/logger";
 import { getExecutiveAgentConfig } from "@/modules/executive-agent/config";
 import { executiveAgentInstruction } from "@/modules/executive-agent/prompt";
 import { geminiTools, isActionTool, isClientTool } from "@/modules/executive-agent/tool-defs";
+import { openAiRealtimeTools } from "@/modules/executive-agent/openai-format";
 import { riyadhTodayYmd } from "@/modules/management/riyadh-date";
 import { getAuthContext } from "@/server/context";
 import { hasPermission } from "@/server/policies/authorize";
 import { buildDailyBrief } from "@/server/executive-agent/brief";
-import { createLiveToken, GeminiError, geminiGenerate, modelText, type GeminiContent, type GeminiPart } from "@/server/executive-agent/gemini";
+import { createLiveToken, GeminiError, modelText, type GeminiContent, type GeminiPart } from "@/server/executive-agent/gemini";
+import { agentGenerate } from "@/server/executive-agent/llm";
+import { createRealtimeSecret } from "@/server/executive-agent/openai";
 import { executeAgentTool, type AgentToolContext } from "@/server/executive-agent/tools";
 
 export type AgentErrorCode = "forbidden" | "not_configured" | "quota" | "auth" | "bad_request" | "unavailable";
@@ -56,7 +59,10 @@ function errorCode(error: unknown): AgentErrorCode {
 /** Short, key-free reason shown to the general manager (helps set the agent up). */
 function errorDetail(error: unknown): string {
   const raw = error instanceof Error ? error.message : String(error);
-  return raw.replace(/AIza[0-9A-Za-z_-]{10,}/g, "[key]").slice(0, 240);
+  return raw
+    .replace(/AIza[0-9A-Za-z_-]{10,}/g, "[key]")
+    .replace(/\b(sk|ek)-[0-9A-Za-z_-]{8,}/g, "[key]")
+    .slice(0, 240);
 }
 
 const MAX_CONTENTS = 60;
@@ -102,7 +108,7 @@ export async function executiveAgentChat(rawContents: unknown): Promise<AgentCha
 
   try {
     for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
-      const reply = await geminiGenerate(s.config, { systemInstruction: system, contents, tools: geminiTools() });
+      const reply = await agentGenerate(s.config, { systemInstruction: system, contents, withTools: true });
       contents.push(reply);
       const calls = reply.parts.filter((p) => p.functionCall).map((p) => p.functionCall!);
       if (calls.length === 0) {
@@ -150,20 +156,29 @@ export async function executiveAgentChat(rawContents: unknown): Promise<AgentCha
 }
 
 export type VoiceSessionResult =
-  | {
-      ok: true;
-      token: string;
-      model: string;
-      setup: Record<string, unknown>;
-    }
+  | { ok: true; provider: "openai"; token: string; model: string }
+  | { ok: true; provider: "gemini"; token: string; model: string; setup: Record<string, unknown> }
   | { ok: false; error: AgentErrorCode; detail?: string };
 
-/** Start a voice session: single-use Live API token + the setup message (persona, tools). */
+/**
+ * Start a voice session. OpenAI: a short-lived Realtime client secret with the persona and
+ * tools fixed on the server. Gemini: a single-use Live API token + the setup message.
+ */
 export async function startExecutiveVoiceSession(): Promise<VoiceSessionResult> {
   const s = await agentSession("voice");
   if (!s) return { ok: false, error: "forbidden" };
   if (!s.config.enabled) return { ok: false, error: "not_configured" };
+  const instructions = executiveAgentInstruction({
+    companyName: s.companyName,
+    managerName: s.managerName,
+    todayRiyadh: s.today,
+    voice: true,
+  });
   try {
+    if (s.config.provider === "openai") {
+      const { token } = await createRealtimeSecret(s.config, { instructions, tools: openAiRealtimeTools() }, s.ctx.userId);
+      return { ok: true, provider: "openai", token, model: s.config.liveModel };
+    }
     const { token } = await createLiveToken(s.config);
     const generationConfig: Record<string, unknown> = { responseModalities: ["AUDIO"] };
     if (s.config.liveVoice) {
@@ -171,23 +186,13 @@ export async function startExecutiveVoiceSession(): Promise<VoiceSessionResult> 
     }
     return {
       ok: true,
+      provider: "gemini",
       token,
       model: s.config.liveModel,
       setup: {
         model: `models/${s.config.liveModel}`,
         generationConfig,
-        systemInstruction: {
-          parts: [
-            {
-              text: executiveAgentInstruction({
-                companyName: s.companyName,
-                managerName: s.managerName,
-                todayRiyadh: s.today,
-                voice: true,
-              }),
-            },
-          ],
-        },
+        systemInstruction: { parts: [{ text: instructions }] },
         tools: geminiTools(),
         inputAudioTranscription: {},
         outputAudioTranscription: {},

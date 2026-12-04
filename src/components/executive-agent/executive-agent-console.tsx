@@ -10,7 +10,8 @@ import { cn } from "@/lib/utils";
 import { DriveRequestError, listDriveChildren, searchDriveByName } from "@/modules/documents/drive-browser";
 import { isDriveFolderId, type DriveItem } from "@/modules/documents/drive-tree";
 import { isClientTool } from "@/modules/executive-agent/tool-defs";
-import { LiveSession, type LiveFunctionCall, type LiveStatus } from "@/modules/executive-agent/live-client";
+import { LiveSession, type LiveCallbacks, type LiveFunctionCall, type LiveStatus } from "@/modules/executive-agent/live-client";
+import { RealtimeVoiceSession } from "@/modules/executive-agent/realtime-client";
 import {
   executiveAgentChat,
   generateExecutiveBriefNow,
@@ -108,7 +109,7 @@ export function ExecutiveAgentConsole({
   const [briefBusy, setBriefBusy] = useState(false);
   const [briefError, setBriefError] = useState<string | null>(null);
   const chatContents = useRef<GeminiContent[]>([]);
-  const session = useRef<LiveSession | null>(null);
+  const session = useRef<LiveSession | RealtimeVoiceSession | null>(null);
   const partial = useRef<{ user: string | null; agent: string | null }>({ user: null, agent: null });
   const scroller = useRef<HTMLDivElement>(null);
   const driveRef = useRef(driveConnected);
@@ -212,7 +213,7 @@ export function ExecutiveAgentConsole({
       setVoiceError(errorText(res.error, res.detail));
       return;
     }
-    const live = new LiveSession({
+    const callbacks: LiveCallbacks = {
       onStatus: (status, detail) => {
         setVoiceStatus(status);
         if (status === "error") setVoiceError(detail === "connect_failed" ? ta.voice.error : `${ta.voice.error} (${detail ?? ""})`);
@@ -238,10 +239,12 @@ export function ExecutiveAgentConsole({
         }
         return out;
       },
-    });
+    };
+    const live = res.provider === "openai" ? new RealtimeVoiceSession(callbacks) : new LiveSession(callbacks);
     session.current = live;
     try {
-      await live.start(res.token, res.setup);
+      if (live instanceof RealtimeVoiceSession) await live.start(res.token);
+      else if (res.provider === "gemini") await live.start(res.token, res.setup);
     } catch (error) {
       session.current = null;
       setVoiceStatus("error");

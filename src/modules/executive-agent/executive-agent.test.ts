@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { getExecutiveAgentConfig } from "./config";
 import { executiveAgentInstruction } from "./prompt";
+import { fromOpenAiMessage, openAiChatTools, openAiRealtimeTools, toOpenAiMessages } from "./openai-format";
 import { ACTION_TOOLS, AGENT_TOOLS, CLIENT_TOOLS, isClientTool } from "./tool-defs";
 
 describe("executive agent config", () => {
@@ -12,6 +13,46 @@ describe("executive agent config", () => {
     expect(getExecutiveAgentConfig({ GEMINI_API_KEY: "k" }).fallbackModels.length).toBeGreaterThan(0);
     expect(getExecutiveAgentConfig({ GEMINI_API_KEY: "k", GEMINI_LIVE_MODEL: "x/../y" }).liveModel).toBe("gemini-3.8-live");
     expect(getExecutiveAgentConfig({ GEMINI_API_KEY: "k", EXECUTIVE_AGENT_ENABLED: "false" }).enabled).toBe(false);
+  });
+});
+
+describe("executive agent provider", () => {
+  it("prefers OpenAI when its key is set and can be forced either way", () => {
+    const cfg = getExecutiveAgentConfig({ OPENAI_API_KEY: "o", GEMINI_API_KEY: "g" });
+    expect(cfg).toMatchObject({ enabled: true, provider: "openai", apiKey: "o" });
+    expect(cfg.fallbackModels.length).toBeGreaterThan(0);
+    expect(getExecutiveAgentConfig({ OPENAI_API_KEY: "o", GEMINI_API_KEY: "g", AGENT_PROVIDER: "gemini" }).apiKey).toBe("g");
+    expect(getExecutiveAgentConfig({ GEMINI_API_KEY: "g" }).provider).toBe("gemini");
+    expect(getExecutiveAgentConfig({ AGENT_PROVIDER: "openai", GEMINI_API_KEY: "g" }).enabled).toBe(false);
+    expect(getExecutiveAgentConfig({ OPENAI_API_KEY: "o", OPENAI_AGENT_MODEL: "gpt-x" }).textModel).toBe("gpt-x");
+  });
+
+  it("converts tools to JSON Schema for chat and realtime", () => {
+    const chat = openAiChatTools();
+    expect(chat).toHaveLength(AGENT_TOOLS.length);
+    for (const t of chat) {
+      expect(t.type).toBe("function");
+      expect(t.function.parameters.type).toBe("object");
+      expect(JSON.stringify(t.function.parameters)).not.toMatch(/"(OBJECT|STRING|INTEGER|ARRAY)"/);
+    }
+    expect(openAiRealtimeTools()[0]).toHaveProperty("name");
+  });
+
+  it("round-trips a tool turn into Chat Completions messages", () => {
+    const reply = fromOpenAiMessage({
+      content: null,
+      tool_calls: [{ id: "call_1", type: "function", function: { name: "list_projects", arguments: '{"status":"active"}' } }],
+    });
+    expect(reply.parts[0].functionCall).toEqual({ id: "call_1", name: "list_projects", args: { status: "active" } });
+    const msgs = toOpenAiMessages("sys", [
+      { role: "user", parts: [{ text: "hi" }] },
+      reply,
+      { role: "user", parts: [{ functionResponse: { id: "call_1", name: "list_projects", response: { result: [] } } }] },
+      { role: "model", parts: [{ text: "done" }] },
+    ]);
+    expect(msgs.map((m) => m.role)).toEqual(["system", "user", "assistant", "tool", "assistant"]);
+    expect(msgs[3]).toMatchObject({ role: "tool", tool_call_id: "call_1" });
+    expect(fromOpenAiMessage({ tool_calls: [{ id: "c", function: { name: "x", arguments: "{bad" } }] }).parts[0].functionCall?.args).toEqual({});
   });
 });
 
