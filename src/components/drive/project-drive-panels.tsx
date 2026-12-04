@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ExternalLink, FolderSymlink, HardDrive } from "lucide-react";
 import { Button, Card, Select } from "@/components/ui/primitives";
 import { ServerActionForm } from "@/components/forms/server-action-form";
@@ -33,6 +33,7 @@ export function ProjectDriveLinkCard({
   const tl = t.drive.projectLink;
   const [editing, setEditing] = useState(false);
   const [choice, setChoice] = useState<DriveFolderChoice | null>(folder);
+  const closeEditor = useCallback(() => setEditing(false), []);
 
   return (
     <Card data-testid="project-drive-link">
@@ -80,7 +81,7 @@ export function ProjectDriveLinkCard({
       </div>
 
       {editing && rootId ? (
-        <ServerActionForm action={linkProjectDriveFolderAction} className="mt-4 grid gap-3">
+        <ServerActionForm action={linkProjectDriveFolderAction} className="mt-4 grid gap-3" onSuccess={closeEditor}>
           <input type="hidden" name="projectId" value={projectId} />
           <DriveFolderSelect rootId={rootId} value={choice} onChange={setChoice} linkedIds={linkedIds} allowId={folder?.id ?? null} />
           <div className="flex flex-wrap gap-2">
@@ -136,6 +137,7 @@ export function ProjectDriveSection({
   const connected = session.status === "connected";
   const [subfolders, setSubfolders] = useState<DriveItem[] | null>(null);
   const [selectValue, setSelectValue] = useState("");
+  const resetChoice = useCallback(() => setSelectValue(""), []);
 
   useEffect(() => {
     if (!connected || !folder || saved) return;
@@ -184,7 +186,7 @@ export function ProjectDriveSection({
 
   const chooser =
     canManage && subfolders && subfolders.length > 0 ? (
-      <ServerActionForm action={setProjectDriveSectionFolderAction} className="flex flex-wrap items-center gap-2">
+      <ServerActionForm action={setProjectDriveSectionFolderAction} className="flex flex-wrap items-center gap-2" onSuccess={resetChoice}>
         <input type="hidden" name="projectId" value={projectId} />
         <input type="hidden" name="section" value={section} />
         <input type="hidden" name="drive_folder_name" value={subfolders.find((f) => f.id === selectValue)?.name ?? ""} />
