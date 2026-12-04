@@ -43,7 +43,6 @@ export async function geminiGenerate(
   },
 ): Promise<GeminiContent> {
   if (!config.enabled) throw new GeminiError("not_configured");
-  const url = `${API}/v1beta/models/${encodeURIComponent(config.textModel)}:generateContent`;
   const body: Record<string, unknown> = {
     systemInstruction: { parts: [{ text: input.systemInstruction }] },
     contents: input.contents,
@@ -54,14 +53,36 @@ export async function geminiGenerate(
   };
   if (input.tools) body.tools = input.tools;
 
+  // Overloaded (503) or rate-limited (429): wait briefly, retry, then fall back to lighter
+  // models. Any other error is final.
+  const models = [config.textModel, config.textModel, ...config.fallbackModels.filter((m) => m !== config.textModel)];
+  let lastError: GeminiError | null = null;
+  for (let i = 0; i < models.length; i += 1) {
+    if (i > 0) await new Promise((r) => setTimeout(r, i === 1 ? 1500 : 500));
+    try {
+      return await generateOnce(config.apiKey, models[i], body);
+    } catch (error) {
+      if (!(error instanceof GeminiError)) throw error;
+      lastError = error;
+      const retryable = error.code === "quota" || (error.code === "unavailable" && /^unavailable: 5\d\d/.test(error.message));
+      // A fallback model that does not exist for this key (404) is skipped too.
+      const skippable = i >= 2 && error.code === "bad_request";
+      if (!retryable && !skippable) throw error;
+    }
+  }
+  throw lastError ?? new GeminiError("unavailable");
+}
+
+async function generateOnce(apiKey: string, model: string, body: Record<string, unknown>): Promise<GeminiContent> {
+  const url = `${API}/v1beta/models/${encodeURIComponent(model)}:generateContent`;
   let res: Response;
   try {
     res = await fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": config.apiKey },
+      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
       body: JSON.stringify(body),
       cache: "no-store",
-      signal: AbortSignal.timeout(60_000),
+      signal: AbortSignal.timeout(45_000),
     });
   } catch (error) {
     throw new GeminiError("unavailable", error instanceof Error ? error.message : String(error));

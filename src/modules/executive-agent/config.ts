@@ -7,6 +7,8 @@ export type ExecutiveAgentConfig = {
   enabled: boolean;
   apiKey: string;
   textModel: string;
+  /** Tried in order when the main model is overloaded (503) or rate limited (429). */
+  fallbackModels: string[];
   liveModel: string;
   liveVoice: string | null;
 };
@@ -19,6 +21,10 @@ export function getExecutiveAgentConfig(env: Record<string, string | undefined> 
     enabled: Boolean(apiKey) && !off,
     apiKey,
     textModel: cleanModel(env.GEMINI_AGENT_MODEL) ?? "gemini-flash-latest",
+    fallbackModels: (env.GEMINI_AGENT_FALLBACK_MODELS ?? "gemini-3.5-flash-lite,gemini-flash-lite-latest")
+      .split(",")
+      .map((m) => cleanModel(m))
+      .filter((m): m is string => Boolean(m)),
     liveModel: cleanModel(env.GEMINI_LIVE_MODEL) ?? "gemini-3.8-live",
     liveVoice: cleanModel(env.GEMINI_LIVE_VOICE),
   };
