@@ -30,6 +30,7 @@ import {
   X,
   ListChecks,
   TrendingUp,
+  Bot,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n/client";
@@ -93,6 +94,7 @@ const groups: NavGroup[] = [
     id: "management",
     items: [
       { href: "/management", key: "management", icon: Gauge, show: "management" },
+      { href: "/executive-agent", key: "executiveAgent", icon: Bot, show: "executiveAgent" },
       { href: "/management/analyst", key: "analyst", icon: Sparkles, show: "analyst" },
     ],
   },

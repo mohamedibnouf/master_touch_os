@@ -1,4 +1,5 @@
 import { projectDetailAr } from "./project-detail.ar";
+import { executiveAgentAr } from "./executive-agent.ar";
 import { driveAr } from "./drive.ar";
 import { projectWorkflowAr } from "./project-workflow.ar";
 import { projectCommercialAr } from "./project-commercial.ar";
@@ -48,6 +49,7 @@ export const ar = {
   tasksDetail: tasksDetailAr,
   tasksWorkspace: tasksWorkspaceAr,
   drive: driveAr,
+  executiveAgent: executiveAgentAr,
   meta: {
     title: "ماستر تاتش | نظام التشغيل الداخلي",
     description: "نظام تشغيل الأعمال لماستر تاتش",
@@ -116,6 +118,7 @@ export const ar = {
       payroll: "الرواتب",
       management: "مركز القيادة",
       analyst: "المحلل الذكي",
+      executiveAgent: "المدير التنفيذي الذكي",
       settings: "الإعدادات",
       roles: "الأدوار والصلاحيات",
     },

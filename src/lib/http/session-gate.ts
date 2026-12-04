@@ -1,6 +1,8 @@
 /** Interactive login vs cron Bearer. Used by proxy session middleware. */
 export const NOTIFICATIONS_CRON_PATH = "/api/internal/notifications/run";
 export const GUARDIAN_CRON_PATH = "/api/internal/guardian/run";
+/** 094: daily executive brief (Bearer CRON_SECRET, like the others). */
+export const EXECUTIVE_BRIEF_CRON_PATH = "/api/internal/executive-brief/run";
 
 export function normalizeAppPathname(pathname: string): string {
   if (!pathname) return "/";
@@ -19,7 +21,7 @@ export function isGuardianCronPath(pathname: string): boolean {
 /** Exact daily + hourly cron paths only. Not a prefix match. */
 export function isInternalCronPath(pathname: string): boolean {
   const path = normalizeAppPathname(pathname);
-  return path === NOTIFICATIONS_CRON_PATH || path === GUARDIAN_CRON_PATH;
+  return path === NOTIFICATIONS_CRON_PATH || path === GUARDIAN_CRON_PATH || path === EXECUTIVE_BRIEF_CRON_PATH;
 }
 
 /** True when unauthenticated browsers must be sent to /login. */

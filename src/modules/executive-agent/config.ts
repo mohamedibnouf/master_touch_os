@@ -1,0 +1,30 @@
+/**
+ * Executive agent (094) configuration from the server environment.
+ * The Gemini API key never leaves the server; the browser only gets short-lived
+ * single-use Live API tokens.
+ */
+export type ExecutiveAgentConfig = {
+  enabled: boolean;
+  apiKey: string;
+  textModel: string;
+  liveModel: string;
+  liveVoice: string | null;
+};
+
+export function getExecutiveAgentConfig(env: Record<string, string | undefined> = process.env): ExecutiveAgentConfig {
+  const apiKey = (env.GEMINI_API_KEY ?? "").trim();
+  const flag = (env.EXECUTIVE_AGENT_ENABLED ?? "").trim().toLowerCase();
+  const off = flag === "false" || flag === "0" || flag === "off";
+  return {
+    enabled: Boolean(apiKey) && !off,
+    apiKey,
+    textModel: cleanModel(env.GEMINI_AGENT_MODEL) ?? "gemini-flash-latest",
+    liveModel: cleanModel(env.GEMINI_LIVE_MODEL) ?? "gemini-3.8-live",
+    liveVoice: cleanModel(env.GEMINI_LIVE_VOICE),
+  };
+}
+
+function cleanModel(value: string | undefined): string | null {
+  const v = (value ?? "").trim().replace(/^models\//, "");
+  return /^[a-zA-Z0-9._-]{2,80}$/.test(v) ? v : null;
+}

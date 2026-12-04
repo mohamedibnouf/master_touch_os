@@ -1,5 +1,7 @@
 {
-  "regions": ["sin1"],
+  "regions": [
+    "sin1"
+  ],
   "crons": [
     {
       "path": "/api/internal/notifications/run",
@@ -8,6 +10,10 @@
     {
       "path": "/api/internal/guardian/run",
       "schedule": "0 * * * *"
+    },
+    {
+      "path": "/api/internal/executive-brief/run",
+      "schedule": "0 4 * * *"
     }
   ]
 }

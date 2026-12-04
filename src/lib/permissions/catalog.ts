@@ -177,6 +177,7 @@ export const PERMISSIONS = [
   "task.create",
   "task.manage",
   "task.performance.read",
+  "executive_agent.use",
 ] as const;
 
 export type PermissionKey = (typeof PERMISSIONS)[number];
@@ -855,6 +856,8 @@ export const NON_DELEGABLE_PERMISSIONS = [
   "user.disable",
   "user.update",
   "organization.update",
+  // 094: the AI executive agent acts on behalf of the general manager.
+  "executive_agent.use",
 ] as const;
 
 export type NonDelegablePermission = (typeof NON_DELEGABLE_PERMISSIONS)[number];

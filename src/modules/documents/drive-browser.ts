@@ -184,3 +184,24 @@ export async function getDriveFolderName(folderId: string): Promise<string | nul
   const data = (await driveGet(encodeURIComponent(folderId), { fields: "id,name,mimeType" })) as DriveApiFile;
   return typeof data.name === "string" ? data.name : null;
 }
+
+/** Name search across the user's Drive (all drives), newest first. Used by the executive agent. */
+export async function searchDriveByName(query: string, limit = 25): Promise<DriveItem[]> {
+  const words = query
+    .replace(/['\\]/g, " ")
+    .split(/\s+/)
+    .map((w) => w.trim())
+    .filter((w) => w.length > 0)
+    .slice(0, 5);
+  if (words.length === 0) return [];
+  const q = [...words.map((w) => `name contains '${w}'`), "trashed = false"].join(" and ");
+  const data = (await driveGet("", {
+    q,
+    fields: DRIVE_LIST_FIELDS,
+    pageSize: String(Math.min(Math.max(limit, 1), 50)),
+    orderBy: "modifiedTime desc",
+    includeItemsFromAllDrives: "true",
+    corpora: "allDrives",
+  })) as { files?: DriveApiFile[] };
+  return (data.files ?? []).map(normalizeDriveFile).filter((i): i is DriveItem => i !== null);
+}

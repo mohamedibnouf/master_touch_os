@@ -21,4 +21,5 @@ export type AppNavFlags = {
   roles: boolean;
   analyst: boolean;
   tasks: boolean;
+  executiveAgent: boolean;
 };

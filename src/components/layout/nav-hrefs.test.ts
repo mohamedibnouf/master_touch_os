@@ -28,6 +28,7 @@ const SIDEBAR_HREFS = [
   "/hr/attendance",
   "/payroll",
   "/management",
+  "/executive-agent",
   "/management/analyst",
   "/settings",
   "/settings/roles",

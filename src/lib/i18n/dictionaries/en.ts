@@ -1,4 +1,5 @@
 import type { Dictionary } from "./ar";
+import { executiveAgentEn } from "./executive-agent.en";
 import { driveEn } from "./drive.en";
 import { projectDetailEn } from "./project-detail.en";
 import { projectWorkflowEn } from "./project-workflow.en";
@@ -45,6 +46,7 @@ export const en: Dictionary = {
   tasksDetail: tasksDetailEn,
   tasksWorkspace: tasksWorkspaceEn,
   drive: driveEn,
+  executiveAgent: executiveAgentEn,
   meta: {
     title: "Master Touch | Internal Operating System",
     description: "Business operating system for Master Touch",
@@ -113,6 +115,7 @@ export const en: Dictionary = {
       payroll: "Payroll",
       management: "Command center",
       analyst: "AI analyst",
+      executiveAgent: "AI executive director",
       settings: "Settings",
       roles: "Roles & permissions",
     },

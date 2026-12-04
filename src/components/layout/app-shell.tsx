@@ -90,6 +90,7 @@ export async function AppShell({
     roles: g("role.manage") || g("role.read"),
     analyst: g("reports.management.read"),
     tasks: g("task.read"),
+    executiveAgent: g("executive_agent.use"),
   };
 
   const { locale, t } = await getI18n();
