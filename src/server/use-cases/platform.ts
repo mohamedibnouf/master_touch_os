@@ -6,6 +6,8 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createProjectSchema } from "@/modules/projects/schemas";
+import { isDriveFolderId } from "@/modules/documents/drive-tree";
+import { throwDriveRpcError } from "@/server/project-drive-errors";
 import {
   assignDepartmentSchema,
   assignRoleSchema,
@@ -207,8 +209,40 @@ export async function createProjectAction(
 ): Promise<FormActionState> {
   return runFormAction("تعذر إنشاء المشروع. حاول مرة أخرى.", async () => {
   const ctx = authorize(await getAuthContext(), "project.create");
+  const supabase = await createServerSupabaseClient();
+
+  // 093: when the organization has a Drive projects folder, a project is created FROM one
+  // of its sub-folders: the folder is required, its name is the Arabic project name, and a
+  // folder can back only one project.
+  const { data: orgDrive } = await supabase
+    .from("organizations")
+    .select("drive_projects_root_id")
+    .eq("id", ctx.organization.id)
+    .maybeSingle<{ drive_projects_root_id: string | null }>();
+  const driveFolderId = String(formData.get("drive_folder_id") ?? "").trim();
+  const driveFolderName = String(formData.get("drive_folder_name") ?? "").trim().slice(0, 200);
+  const driveRequired = Boolean(orgDrive?.drive_projects_root_id);
+  if (driveRequired && (!isDriveFolderId(driveFolderId) || driveFolderName.length < 2)) {
+    throw new ValidationError("اختر المشروع من مجلدات درايف.", "Choose the project from the Drive folders.");
+  }
+  const useDrive = isDriveFolderId(driveFolderId) && driveFolderName.length >= 2;
+  if (useDrive) {
+    const { data: taken } = await supabase
+      .from("projects")
+      .select("id")
+      .eq("organization_id", ctx.organization.id)
+      .eq("drive_folder_id", driveFolderId)
+      .limit(1);
+    if ((taken ?? []).length > 0) {
+      throw new ValidationError(
+        "هذا المجلد في درايف مرتبط بمشروع آخر في النظام.",
+        "This Drive folder is already linked to another project.",
+      );
+    }
+  }
+
   const parsed = createProjectSchema.safeParse({
-    name_ar: formData.get("name_ar"),
+    name_ar: useDrive ? driveFolderName : formData.get("name_ar"),
     name_en: formData.get("name_en"),
     description: formData.get("description") || undefined,
     project_manager_id: formData.get("project_manager_id") || undefined,
@@ -223,7 +257,6 @@ export async function createProjectAction(
     });
   }
 
-  const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase.rpc("create_project", {
     p_organization_id: ctx.organization.id,
     p_name_ar: parsed.data.name_ar,
@@ -243,6 +276,14 @@ export async function createProjectAction(
   }
 
   const project = data as Project;
+  if (useDrive) {
+    const { error: linkError } = await supabase.rpc("link_project_drive_folder", {
+      p_project_id: project.id,
+      p_folder_id: driveFolderId,
+      p_folder_name: driveFolderName,
+    });
+    if (linkError) throwDriveRpcError(linkError);
+  }
   revalidatePath("/projects");
   redirect(`/projects/${project.id}`);
   });

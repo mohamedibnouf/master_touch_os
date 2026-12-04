@@ -13,6 +13,8 @@ import { ServerActionForm } from "@/components/forms/server-action-form";
 import { auditActionLabel, auditEntityLabel } from "@/lib/ui/audit-action-labels";
 import { format, intlLocale, pickLocalized } from "@/lib/i18n/config";
 import { getI18n } from "@/lib/i18n/server";
+import { saveDriveProjectsRootAction } from "@/server/use-cases/project-drive";
+import { driveFolderUrl, isDriveFolderId } from "@/modules/documents/drive-tree";
 
 type RoleRow = { id: string; name_ar: string; name_en?: string | null; code?: string; is_external?: boolean; is_system?: boolean; is_active?: boolean };
 type MemberRow = {
@@ -54,6 +56,17 @@ export default async function SettingsPage() {
         .eq("id", ctx.organization.id)
         .maybeSingle<{ management_notification_email: string | null; management_notification_whatsapp: string | null }>()
     : { data: null };
+
+  // 093: Drive projects folder (separate query so a missing column before the migration
+  // only hides this card).
+  const { data: driveRoot } = canManageSettings
+    ? await supabase
+        .from("organizations")
+        .select("drive_projects_root_id, drive_projects_root_name")
+        .eq("id", ctx.organization.id)
+        .maybeSingle<{ drive_projects_root_id: string | null; drive_projects_root_name: string | null }>()
+    : { data: null };
+  const driveRootId = isDriveFolderId(driveRoot?.drive_projects_root_id) ? driveRoot?.drive_projects_root_id ?? null : null;
 
   const roleRows = roles as RoleRow[];
   const members = users as unknown as MemberRow[];
@@ -142,6 +155,54 @@ export default async function SettingsPage() {
             </Field>
             <Button type="submit">{ts.save}</Button>
           </ServerActionForm>
+        </Card>
+      ) : null}
+
+      {canManageSettings ? (
+        <Card className="mb-6" data-testid="drive-projects-root">
+          <h2 className="text-base font-semibold text-ink">{t.drive.settings.title}</h2>
+          <p className="mt-2 text-sm text-muted">{t.drive.settings.description}</p>
+          <p className="mt-3 text-sm text-text-secondary">
+            {t.drive.settings.current}{" "}
+            {driveRootId ? (
+              <a
+                href={driveFolderUrl(driveRootId)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-primary hover:underline"
+                dir="auto"
+              >
+                {driveRoot?.drive_projects_root_name || driveRootId}
+              </a>
+            ) : (
+              <span className="text-muted">{t.drive.settings.none}</span>
+            )}
+          </p>
+          <ServerActionForm action={saveDriveProjectsRootAction} className="mt-4 max-w-xl space-y-3">
+            <Field label={t.drive.settings.label}>
+              <Input
+                name="drive_root"
+                type="url"
+                dir="ltr"
+                required
+                placeholder="https://drive.google.com/drive/folders/…"
+                defaultValue={driveRootId ? driveFolderUrl(driveRootId) : ""}
+                autoComplete="off"
+              />
+            </Field>
+            <Field label={t.drive.settings.nameLabel}>
+              <Input name="drive_root_name" dir="auto" defaultValue={driveRoot?.drive_projects_root_name ?? ""} autoComplete="off" />
+            </Field>
+            <Button type="submit">{t.drive.settings.save}</Button>
+          </ServerActionForm>
+          {driveRootId ? (
+            <ServerActionForm action={saveDriveProjectsRootAction} className="mt-2">
+              <input type="hidden" name="clear" value="1" />
+              <Button type="submit" variant="ghost">
+                {t.drive.settings.clear}
+              </Button>
+            </ServerActionForm>
+          ) : null}
         </Card>
       ) : null}
 

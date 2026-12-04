@@ -9,6 +9,8 @@ import { CoreRepository } from "@/server/repositories/core.repository";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { pickLocalized } from "@/lib/i18n/config";
 import { getI18n } from "@/lib/i18n/server";
+import { NewProjectDriveFields } from "@/components/drive/new-project-drive-fields";
+import { isDriveFolderId } from "@/modules/documents/drive-tree";
 
 const PRIORITIES = ["low", "medium", "high", "critical"] as const;
 
@@ -18,21 +20,37 @@ export default async function NewProjectPage() {
   const tp = t.projects;
   const supabase = await createServerSupabaseClient();
   const repo = new CoreRepository(supabase);
-  const users = await repo.listUsers(ctx.organization.id);
+  const [users, orgDrive, linkedRows] = await Promise.all([
+    repo.listUsers(ctx.organization.id),
+    // 093: before the migration these columns are missing; the query then fails quietly
+    // and the form keeps the plain name inputs.
+    supabase
+      .from("organizations")
+      .select("drive_projects_root_id")
+      .eq("id", ctx.organization.id)
+      .maybeSingle<{ drive_projects_root_id: string | null }>(),
+    supabase
+      .from("projects")
+      .select("drive_folder_id")
+      .eq("organization_id", ctx.organization.id)
+      .not("drive_folder_id", "is", null),
+  ]);
+  const rootRaw = orgDrive.data?.drive_projects_root_id ?? null;
+  const driveRootId = isDriveFolderId(rootRaw) ? rootRaw : null;
+  const linkedFolderIds = ((linkedRows.data ?? []) as Array<{ drive_folder_id: string | null }>)
+    .map((r) => r.drive_folder_id)
+    .filter((id): id is string => Boolean(id));
 
   return (
     <PageContainer className="mx-auto max-w-2xl">
       <PageHeader title={tp.newTitle} description={tp.newDescription} />
       <Card className="md:p-6">
         <ServerActionForm action={createProjectAction} className="space-y-5">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label={tp.nameAr} required>
-              <Input name="name_ar" required dir="rtl" lang="ar" />
-            </Field>
-            <Field label={tp.nameEn} required>
-              <Input name="name_en" required dir="ltr" lang="en" />
-            </Field>
-          </div>
+          <NewProjectDriveFields
+            driveRootId={driveRootId}
+            linkedFolderIds={linkedFolderIds}
+            labels={{ nameAr: tp.nameAr, nameEn: tp.nameEn }}
+          />
           <Field label={tp.descriptionField}>
             <Textarea name="description" dir="auto" />
           </Field>

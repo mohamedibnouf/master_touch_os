@@ -19,6 +19,8 @@ import { WorkflowGateApprovalCard, type FrozenGateDocument, type GateSupportingD
 import { loadProjectWorkflowProjection } from "@/server/use-cases/project-workflow";
 import { workflowStageFocusId } from "@/lib/notifications/workflow-stage-focus";
 import { DocumentSourceForm } from "@/components/documents/document-source-form";
+import { ProjectDriveDocuments, ProjectDriveLinkCard, ProjectDriveSection } from "@/components/drive/project-drive-panels";
+import { isDriveFolderId, isDriveSection, readDriveSectionFolders } from "@/modules/documents/drive-tree";
 import {
   DocumentDetailsLink,
   DocumentOpenControl,
@@ -432,6 +434,35 @@ export default async function ProjectDetailPage({
   ] as const;
   const tabs = tabIds.map((tabId) => ({ id: tabId, label: td.tabs[tabId] }));
 
+  // 093: Google Drive mirror of the project folder.
+  const driveFolder =
+    isDriveFolderId(project.drive_folder_id) ? { id: project.drive_folder_id, name: project.drive_folder_name ?? "" } : null;
+  const driveSections = readDriveSectionFolders(project.drive_section_folders);
+  const canManageDrive =
+    hasPermission(ctx, "project.update") ||
+    hasPermission(ctx, "project.create") ||
+    project.project_manager_id === ctx.userId;
+  const [driveRootRow, driveLinkedRows] =
+    tab === "overview"
+      ? await Promise.all([
+          supabase
+            .from("organizations")
+            .select("drive_projects_root_id")
+            .eq("id", ctx.organization.id)
+            .maybeSingle<{ drive_projects_root_id: string | null }>(),
+          supabase
+            .from("projects")
+            .select("drive_folder_id")
+            .eq("organization_id", ctx.organization.id)
+            .not("drive_folder_id", "is", null),
+        ])
+      : [null, null];
+  const driveRootRaw = driveRootRow?.data?.drive_projects_root_id ?? null;
+  const driveRootId = isDriveFolderId(driveRootRaw) ? driveRootRaw : null;
+  const driveLinkedIds = ((driveLinkedRows?.data ?? []) as Array<{ drive_folder_id: string | null }>)
+    .map((r) => r.drive_folder_id)
+    .filter((id): id is string => Boolean(id));
+
   const [projectRfis, projectMats, projectShds, projectIrs, projectNcrs, projectReports, projectCors, projectPrs, projectPos, projectSupplierInv, commercialSummary, commercialHealth] =
     await Promise.all([
       needEng
@@ -645,6 +676,31 @@ export default async function ProjectDetailPage({
         ))}
       </nav>
 
+      {isDriveSection(tab) ? (
+        <div className="mb-6">
+          <ProjectDriveSection
+            key={tab}
+            projectId={project.id}
+            section={tab}
+            sectionLabel={td.tabs[tab]}
+            folder={driveFolder}
+            saved={driveSections[tab] ?? null}
+            canManage={canManageDrive}
+          />
+        </div>
+      ) : null}
+
+      {tab === "overview" ? (
+        <div className="mb-4">
+          <ProjectDriveLinkCard
+            projectId={project.id}
+            rootId={driveRootId}
+            folder={driveFolder}
+            linkedIds={driveLinkedIds}
+            canManage={canManageDrive}
+          />
+        </div>
+      ) : null}
       {tab === "overview" ? (
         <div className="grid gap-4 md:grid-cols-2">
           <Section title={td.overview.basicInfo}>
@@ -1023,8 +1079,11 @@ export default async function ProjectDetailPage({
 
       {tab === "documents" ? (
         <div className="space-y-4" data-testid="project-documents-panel">
+          {driveFolder ? <ProjectDriveDocuments folder={driveFolder} /> : null}
           <Card>
-            <h2 className="mb-4 text-sm font-semibold text-ink">{td.documents.title}</h2>
+            <h2 className="mb-4 text-sm font-semibold text-ink">
+              {driveFolder ? t.drive.documents.registered : td.documents.title}
+            </h2>
             {documents.length === 0 ? (
               <EmptyState title={td.documents.empty} />
             ) : (
@@ -1111,7 +1170,7 @@ export default async function ProjectDetailPage({
           {canUploadDocs ? (
             <Card data-testid="project-add-document">
               <h2 className="mb-4 text-sm font-semibold text-ink">{td.documents.add}</h2>
-              <DocumentSourceForm projectId={project.id} />
+              <DocumentSourceForm projectId={project.id} driveRoot={driveFolder} />
             </Card>
           ) : null}
         </div>

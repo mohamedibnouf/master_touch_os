@@ -210,6 +210,10 @@ export type Project = {
   created_at: string;
   updated_at: string;
   archived_at: string | null;
+  /** 093: linked Google Drive folder (absent before the migration runs). */
+  drive_folder_id?: string | null;
+  drive_folder_name?: string | null;
+  drive_section_folders?: unknown;
 };
 
 export type ProjectStage = {

@@ -8,6 +8,9 @@ import { uploadDocumentAction } from "@/server/use-cases/platform";
 import { readGooglePickerPublicConfig, isGooglePickerReady } from "@/modules/documents/google-picker-config";
 import type { NormalizedGooglePickerFile } from "@/modules/documents/google-picker-normalize";
 import { useI18n } from "@/lib/i18n/client";
+import { FolderOpen, X } from "lucide-react";
+import { DriveExplorer } from "@/components/drive/drive-explorer";
+import { normalizeGooglePickerDocument } from "@/modules/documents/google-picker-normalize";
 
 const CATEGORIES = [
   "business_case",
@@ -31,10 +34,13 @@ export function DocumentSourceForm({
   projectId,
   showProjectPicker,
   projects,
+  driveRoot,
 }: {
   projectId?: string;
   showProjectPicker?: boolean;
   projects?: Array<{ id: string; project_code: string; name_ar: string }>;
+  /** 093: the project's Drive folder — files are chosen from it instead of the whole Drive. */
+  driveRoot?: { id: string; name: string } | null;
 }) {
   const { t } = useI18n();
   const tf = t.documents.sourceForm;
@@ -53,7 +59,8 @@ export function DocumentSourceForm({
   const [title, setTitle] = useState("");
   const [driveUrl, setDriveUrl] = useState("");
   const [selected, setSelected] = useState<NormalizedGooglePickerFile | null>(null);
-  const [showManualUrl, setShowManualUrl] = useState(!pickerReady);
+  const [showManualUrl, setShowManualUrl] = useState(!pickerReady && !driveRoot);
+  const [browsing, setBrowsing] = useState(false);
 
   function applyPickerFile(file: NormalizedGooglePickerFile) {
     setSelected(file);
@@ -106,7 +113,24 @@ export function DocumentSourceForm({
       ) : null}
       {source === "google_drive" ? (
         <div className="grid gap-3 md:col-span-2">
-          {pickerReady ? (
+          {driveRoot ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="button" onClick={() => setBrowsing(true)} data-testid="document-drive-project-pick">
+                <FolderOpen className="size-4" aria-hidden />
+                {t.drive.pickFromProject}
+              </Button>
+              {selected ? (
+                <span className="min-w-0 truncate text-sm text-ink" dir="auto">
+                  {selected.name}
+                </span>
+              ) : null}
+              {selected ? (
+                <Button type="button" variant="ghost" onClick={clearPickerFile}>
+                  {t.documents.drivePicker.clear}
+                </Button>
+              ) : null}
+            </div>
+          ) : pickerReady ? (
             <GoogleDrivePickerControls
               clientId={pickerConfig.clientId}
               apiKey={pickerConfig.apiKey}
@@ -115,7 +139,39 @@ export function DocumentSourceForm({
               onCleared={clearPickerFile}
             />
           ) : null}
-          {pickerReady ? (
+          {browsing && driveRoot ? (
+            <div className="fixed inset-0 z-[55] flex items-center justify-center bg-overlay p-2 sm:p-6" onClick={() => setBrowsing(false)}>
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label={t.drive.pickTitle}
+                className="flex w-full max-w-4xl flex-col overflow-hidden rounded-[var(--radius-surface)] bg-surface shadow-[var(--shadow-2)]"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center gap-3 border-b border-line px-4 py-3">
+                  <p className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">{t.drive.pickTitle}</p>
+                  <Button type="button" variant="icon" onClick={() => setBrowsing(false)} aria-label={t.drive.explorer.close}>
+                    <X className="size-4" aria-hidden />
+                  </Button>
+                </div>
+                <div className="min-h-0 overflow-y-auto p-3">
+                  <DriveExplorer
+                    rootId={driveRoot.id}
+                    rootName={driveRoot.name}
+                    mode="pick"
+                    quickFolders
+                    bodyClassName="max-h-[60vh] overflow-y-auto"
+                    onPick={(item) => {
+                      const file = normalizeGooglePickerDocument({ id: item.id, name: item.name, mimeType: item.mimeType });
+                      if (file) applyPickerFile(file);
+                      setBrowsing(false);
+                    }}
+                  />
+                </div>
+              </div>
+            </div>
+          ) : null}
+          {pickerReady || driveRoot ? (
             <div>
               <Button
                 type="button"
@@ -128,7 +184,7 @@ export function DocumentSourceForm({
               </Button>
             </div>
           ) : null}
-          {showManualUrl || !pickerReady ? (
+          {showManualUrl || (!pickerReady && !driveRoot) ? (
             <Field label={tf.driveUrl} hint={tf.driveUrlHint}>
               <Input
                 name="driveUrl"

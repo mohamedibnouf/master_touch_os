@@ -1,4 +1,5 @@
 import type { Dictionary } from "./ar";
+import { driveEn } from "./drive.en";
 import { projectDetailEn } from "./project-detail.en";
 import { projectWorkflowEn } from "./project-workflow.en";
 import { projectCommercialEn } from "./project-commercial.en";
@@ -43,6 +44,7 @@ export const en: Dictionary = {
   tasksPerformance: tasksPerformanceEn,
   tasksDetail: tasksDetailEn,
   tasksWorkspace: tasksWorkspaceEn,
+  drive: driveEn,
   meta: {
     title: "Master Touch | Internal Operating System",
     description: "Business operating system for Master Touch",

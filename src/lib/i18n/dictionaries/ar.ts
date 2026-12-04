@@ -1,4 +1,5 @@
 import { projectDetailAr } from "./project-detail.ar";
+import { driveAr } from "./drive.ar";
 import { projectWorkflowAr } from "./project-workflow.ar";
 import { projectCommercialAr } from "./project-commercial.ar";
 import { employeeDetailAr } from "./employee-detail.ar";
@@ -46,6 +47,7 @@ export const ar = {
   tasksPerformance: tasksPerformanceAr,
   tasksDetail: tasksDetailAr,
   tasksWorkspace: tasksWorkspaceAr,
+  drive: driveAr,
   meta: {
     title: "ماستر تاتش | نظام التشغيل الداخلي",
     description: "نظام تشغيل الأعمال لماستر تاتش",
