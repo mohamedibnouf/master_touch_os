@@ -124,7 +124,8 @@ export function ExecutiveAgentConsole({
 
   const push = useCallback((m: Omit<Msg, "id">) => setMessages((prev) => [...prev, { ...m, id: nextId() }]), []);
 
-  const errorText = (code: AgentErrorCode) => ta.errors[code] ?? ta.errors.unavailable;
+  const errorText = (code: AgentErrorCode, detail?: string) =>
+    `${ta.errors[code] ?? ta.errors.unavailable}${detail ? ` — ${detail}` : ""}`;
 
   const toolLabel = (name: string) => (ta.tools as Record<string, string>)[name] ?? name;
 
@@ -146,7 +147,7 @@ export function ExecutiveAgentConsole({
       for (let round = 0; round < 5; round += 1) {
         const res = await executiveAgentChat(contents);
         if (!res.ok) {
-          push({ role: "error", text: errorText(res.error) });
+          push({ role: "error", text: errorText(res.error, res.detail) });
           return;
         }
         contents = res.contents;
@@ -168,8 +169,9 @@ export function ExecutiveAgentConsole({
       if (contents.some((c) => c.parts.some((p) => p.functionCall && (p.functionCall.name === "send_team_message" || p.functionCall.name === "create_task")))) {
         router.refresh();
       }
-    } catch {
-      push({ role: "error", text: ta.errors.unavailable });
+    } catch (error) {
+      // The server action itself failed (e.g. the request timed out).
+      push({ role: "error", text: errorText("unavailable", error instanceof Error ? error.message.slice(0, 160) : undefined) });
     } finally {
       setBusy(false);
     }
@@ -207,7 +209,7 @@ export function ExecutiveAgentConsole({
     const res = await startExecutiveVoiceSession();
     if (!res.ok) {
       setVoiceStatus("error");
-      setVoiceError(errorText(res.error));
+      setVoiceError(errorText(res.error, res.detail));
       return;
     }
     const live = new LiveSession({
@@ -266,7 +268,7 @@ export function ExecutiveAgentConsole({
     setBriefError(null);
     const res = await generateExecutiveBriefNow();
     setBriefBusy(false);
-    if (!res.ok) setBriefError(errorText(res.error ?? "unavailable"));
+    if (!res.ok) setBriefError(errorText(res.error ?? "unavailable", res.detail));
     else router.refresh();
   }
 

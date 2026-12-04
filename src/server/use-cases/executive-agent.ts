@@ -27,7 +27,7 @@ export type AgentChatResult =
       serverResponses: GeminiPart[];
       actions: Array<{ tool: string; ok: boolean }>;
     }
-  | { ok: false; error: AgentErrorCode };
+  | { ok: false; error: AgentErrorCode; detail?: string };
 
 async function agentSession(channel: "voice" | "chat") {
   const ctx = await getAuthContext();
@@ -51,6 +51,12 @@ async function agentSession(channel: "voice" | "chat") {
 function errorCode(error: unknown): AgentErrorCode {
   if (error instanceof GeminiError) return error.code;
   return "unavailable";
+}
+
+/** Short, key-free reason shown to the general manager (helps set the agent up). */
+function errorDetail(error: unknown): string {
+  const raw = error instanceof Error ? error.message : String(error);
+  return raw.replace(/AIza[0-9A-Za-z_-]{10,}/g, "[key]").slice(0, 240);
 }
 
 const MAX_CONTENTS = 60;
@@ -139,7 +145,7 @@ export async function executiveAgentChat(rawContents: unknown): Promise<AgentCha
     };
   } catch (error) {
     logger.warn("executive agent chat failed", { detail: error instanceof Error ? error.message : String(error) });
-    return { ok: false, error: errorCode(error) };
+    return { ok: false, error: errorCode(error), detail: errorDetail(error) };
   }
 }
 
@@ -150,7 +156,7 @@ export type VoiceSessionResult =
       model: string;
       setup: Record<string, unknown>;
     }
-  | { ok: false; error: AgentErrorCode };
+  | { ok: false; error: AgentErrorCode; detail?: string };
 
 /** Start a voice session: single-use Live API token + the setup message (persona, tools). */
 export async function startExecutiveVoiceSession(): Promise<VoiceSessionResult> {
@@ -189,7 +195,7 @@ export async function startExecutiveVoiceSession(): Promise<VoiceSessionResult> 
     };
   } catch (error) {
     logger.warn("executive voice token failed", { detail: error instanceof Error ? error.message : String(error) });
-    return { ok: false, error: errorCode(error) };
+    return { ok: false, error: errorCode(error), detail: errorDetail(error) };
   }
 }
 
@@ -205,7 +211,7 @@ export async function runExecutiveVoiceTool(name: string, args: unknown): Promis
 }
 
 /** Generate (or regenerate) today's executive brief now. */
-export async function generateExecutiveBriefNow(): Promise<{ ok: boolean; error?: AgentErrorCode }> {
+export async function generateExecutiveBriefNow(): Promise<{ ok: boolean; error?: AgentErrorCode; detail?: string }> {
   const s = await agentSession("chat");
   if (!s) return { ok: false, error: "forbidden" };
   if (!s.config.enabled) return { ok: false, error: "not_configured" };
@@ -228,6 +234,6 @@ export async function generateExecutiveBriefNow(): Promise<{ ok: boolean; error?
     revalidatePath("/executive-agent");
     return { ok: true };
   } catch (error) {
-    return { ok: false, error: errorCode(error) };
+    return { ok: false, error: errorCode(error), detail: errorDetail(error) };
   }
 }

@@ -13,6 +13,8 @@ import { getAuthContext } from "@/server/context";
 import { hasPermission } from "@/server/policies/authorize";
 
 export const dynamic = "force-dynamic";
+// Server actions of this page (agent tool loop, Gemini calls) may take longer than the default.
+export const maxDuration = 120;
 
 export default async function ExecutiveAgentPage() {
   const ctx = await getAuthContext();
