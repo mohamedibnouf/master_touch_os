@@ -9,6 +9,7 @@ describe("executive agent config", () => {
     expect(getExecutiveAgentConfig({}).enabled).toBe(false);
     const cfg = getExecutiveAgentConfig({ GEMINI_API_KEY: "k", GEMINI_AGENT_MODEL: "models/gemini-3.8-flash" });
     expect(cfg).toMatchObject({ enabled: true, textModel: "gemini-3.8-flash", liveModel: "gemini-3.8-live" });
+    expect(getExecutiveAgentConfig({ GEMINI_API_KEY: "k" }).fallbackModels.length).toBeGreaterThan(0);
     expect(getExecutiveAgentConfig({ GEMINI_API_KEY: "k", GEMINI_LIVE_MODEL: "x/../y" }).liveModel).toBe("gemini-3.8-live");
     expect(getExecutiveAgentConfig({ GEMINI_API_KEY: "k", EXECUTIVE_AGENT_ENABLED: "false" }).enabled).toBe(false);
   });

@@ -20,7 +20,7 @@
 | Variable | Required | Default |
 |---|---|---|
 | `GEMINI_API_KEY` | yes (Google AI Studio key) | — |
-| `GEMINI_AGENT_MODEL` | no | `gemini-flash-latest` |
+| `GEMINI_AGENT_MODEL` | no | `gemini-3.5-flash-lite` (fallbacks: `GEMINI_AGENT_FALLBACK_MODELS`) |
 | `GEMINI_LIVE_MODEL` | no | `gemini-3.8-live` |
 | `GEMINI_LIVE_VOICE` | no | model default |
 | `EXECUTIVE_AGENT_ENABLED` | no (`false` turns it off) | on when the key is set |

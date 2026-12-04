@@ -20,8 +20,9 @@ export function getExecutiveAgentConfig(env: Record<string, string | undefined> 
   return {
     enabled: Boolean(apiKey) && !off,
     apiKey,
-    textModel: cleanModel(env.GEMINI_AGENT_MODEL) ?? "gemini-flash-latest",
-    fallbackModels: (env.GEMINI_AGENT_FALLBACK_MODELS ?? "gemini-3.5-flash-lite,gemini-flash-lite-latest")
+    // Fast model first (the free tier's big models are often overloaded); heavier ones as fallback.
+    textModel: cleanModel(env.GEMINI_AGENT_MODEL) ?? "gemini-3.5-flash-lite",
+    fallbackModels: (env.GEMINI_AGENT_FALLBACK_MODELS ?? "gemini-flash-lite-latest,gemini-flash-latest")
       .split(",")
       .map((m) => cleanModel(m))
       .filter((m): m is string => Boolean(m)),
